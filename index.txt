@@ -1,0 +1,43 @@
+property logFile : ((path to desktop folder as text) & "timelog.txt")
+property lastInFile : ((path to desktop folder as text) & "last_in.txt")
+
+on run {input, parameters}
+    display dialog "Choose an action:" buttons {"Punch Out", "Punch In"} default button "Punch In"
+    set userChoice to the button returned of the result
+    
+    set currentDate to (current date) as string
+    
+    if userChoice is "Punch In" then
+        -- Save UNIX timestamp of Punch In
+        set nowTimestamp to do shell script "date +%s"
+        set lastInPOSIX to POSIX path of lastInFile
+        do shell script "echo " & nowTimestamp & " > " & quoted form of lastInPOSIX
+        
+        set logEntry to "IN at " & currentDate & return
+        
+    else if userChoice is "Punch Out" then
+        set logEntry to "OUT at " & currentDate
+        
+        try
+            set lastInPOSIX to POSIX path of lastInFile
+            set inTimestamp to do shell script "cat " & quoted form of lastInPOSIX
+            set nowTimestamp to do shell script "date +%s"
+            
+            -- Work out difference in seconds
+            set workedSeconds to (nowTimestamp as number) - (inTimestamp as number)
+            set workedHours to workedSeconds div 3600
+            set workedMinutes to (workedSeconds mod 3600) div 60
+            
+            set logEntry to logEntry & " (Worked " & workedHours & "h " & workedMinutes & "m)" & return
+        on error
+            set logEntry to logEntry & " (No IN recorded)" & return
+        end try
+    end if
+    
+    -- Append log entry to file
+    set logFilePOSIX to POSIX path of logFile
+    do shell script "echo " & quoted form of logEntry & " >> " & quoted form of logFilePOSIX
+    
+    display notification logEntry with title "Time Logger"
+    return input
+end run
